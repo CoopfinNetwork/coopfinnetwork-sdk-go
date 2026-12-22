@@ -60,12 +60,13 @@ type Client struct {
 	token string
 	exp   time.Time
 
-	Checkout    *Checkout
-	Cardholders *Cardholders
-	Cards       *Cards
-	Esim        *Esim
-	Airtime     *Airtime
-	Wallet      *Wallet
+	Checkout     *Checkout
+	CardPayments *CardPayments
+	Cardholders  *Cardholders
+	Cards        *Cards
+	Esim         *Esim
+	Airtime      *Airtime
+	Wallet       *Wallet
 }
 
 // New creates a client.
@@ -95,6 +96,7 @@ func New(o Options) (*Client, error) {
 	c := &Client{env: env, base: strings.TrimRight(base, "/"), key: o.APIKey, secret: o.SecretKey, http: hc}
 	c.Checkout, c.Cardholders, c.Cards = &Checkout{c}, &Cardholders{c}, &Cards{c}
 	c.Esim, c.Airtime, c.Wallet = &Esim{c}, &Airtime{c}, &Wallet{c}
+	c.CardPayments = &CardPayments{c}
 	return c, nil
 }
 
@@ -267,6 +269,27 @@ func (s *Checkout) CreateSession(ctx context.Context, p Params) (Params, error) 
 // GetSession reads a session and its payments by your order_id. "paid" is true once a payment succeeded.
 func (s *Checkout) GetSession(ctx context.Context, orderID string) (Params, error) {
 	return s.c.Request(ctx, "GET", "/payment/checkout/get_session", q("order_id", orderID), nil)
+}
+
+// CancelSubscription cancels the subscription of an order (live only). With atPeriodEnd it runs until the end of the paid period;
+// without it, it stops now (no refund).
+func (s *Checkout) CancelSubscription(ctx context.Context, orderID string, atPeriodEnd bool) (Params, error) {
+	return s.c.Request(ctx, "POST", "/payment/checkout/cancel_subscription", nil, Params{"order_id": orderID, "at_period_end": atPeriodEnd})
+}
+
+// CardPayments are Visa and Mastercard payments from your customers (not the cards you issue: see Cards).
+// Live needs the Card payments service.
+type CardPayments struct{ c *Client }
+
+// Create starts a card payment: send your customer to payment_url. Amount in USD, your own unique reference_id.
+// Add interval "month" or "year" (with email, live only) for a subscription.
+func (s *CardPayments) Create(ctx context.Context, p Params) (Params, error) {
+	return s.c.Request(ctx, "POST", "/payment/card/create_payment", nil, p)
+}
+
+// Get reads a card payment by your reference_id. "paid" is true once it succeeded.
+func (s *CardPayments) Get(ctx context.Context, referenceID string) (Params, error) {
+	return s.c.Request(ctx, "GET", "/payment/card/get_payment", q("reference_id", referenceID), nil)
 }
 
 // Cardholders are the KYC-verified people cards are issued to.

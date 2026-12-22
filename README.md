@@ -25,3 +25,17 @@ Orders and top-ups take a `reference`: replaying it never charges twice. Every f
 (`Status`, `Message`, `Body`, `Auth`). Docs: https://docs.coopfinnetwork.com · Sandbox is the default environment.
 
 Tests: `go test ./...`
+
+## Card payments
+
+Visa and Mastercard from your customers: they go straight to the card page. Live needs the Card payments service
+and a payout account; in the sandbox you simulate success or failure. Minimum 5 USD.
+
+```go
+p, err := cfn.CardPayments.Create(ctx, coopfinnetwork.Params{"reference_id": "order-1044", "amount": "25.00", "description": "Order #1044",
+	"success_url": "https://shop.example.com/paid", "error_url": "https://shop.example.com/failed"})
+// send the customer to p["payment_url"], then:
+s, err := cfn.CardPayments.Get(ctx, "order-1044") // s["paid"]
+_, err = cfn.Checkout.CancelSubscription(ctx, "plan-7", true)
+```
+
